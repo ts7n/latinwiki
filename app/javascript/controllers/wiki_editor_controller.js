@@ -391,6 +391,104 @@ const MermaidBlock = Node.create({
   },
 })
 
+// --- Wiki Figure (Image) Node ---
+
+const WikiFigure = Node.create({
+  name: "wikiFigure",
+  group: "block",
+  atom: true,
+  draggable: true,
+  selectable: true,
+
+  addAttributes() {
+    return {
+      src: { default: "" },
+      alt: { default: "" },
+    }
+  },
+
+  parseHTML() {
+    return [{
+      tag: "figure.wiki-figure",
+      getAttrs: (node) => ({
+        src: node.querySelector("img")?.getAttribute("src") || "",
+        alt: node.querySelector("figcaption")?.textContent || node.querySelector("img")?.getAttribute("alt") || "",
+      }),
+    }]
+  },
+
+  renderHTML({ node }) {
+    const children = [["img", { src: node.attrs.src, alt: node.attrs.alt }]]
+    if (node.attrs.alt) {
+      children.push(["figcaption", {}, node.attrs.alt])
+    }
+    return ["figure", { class: "wiki-figure" }, ...children]
+  },
+
+  addNodeView() {
+    return ({ node, editor, getPos }) => {
+      const dom = document.createElement("figure")
+      dom.className = "wiki-figure"
+      dom.contentEditable = "false"
+
+      const img = document.createElement("img")
+      img.src = node.attrs.src
+      img.alt = node.attrs.alt || ""
+      dom.appendChild(img)
+
+      const caption = document.createElement("figcaption")
+      caption.textContent = node.attrs.alt || ""
+      dom.appendChild(caption)
+
+      const controls = document.createElement("div")
+      controls.className = "wiki-figure-controls"
+
+      const editBtn = document.createElement("button")
+      editBtn.type = "button"
+      editBtn.className = "wiki-figure-edit-btn"
+      editBtn.textContent = "Edit"
+
+      const removeBtn = document.createElement("button")
+      removeBtn.type = "button"
+      removeBtn.className = "wiki-figure-remove-btn"
+      removeBtn.textContent = "Remove"
+
+      controls.append(editBtn, removeBtn)
+      dom.appendChild(controls)
+
+      const preventFocus = (e) => e.preventDefault()
+      editBtn.addEventListener("mousedown", preventFocus)
+      removeBtn.addEventListener("mousedown", preventFocus)
+
+      editBtn.addEventListener("click", (e) => {
+        e.preventDefault()
+        dom.dispatchEvent(new CustomEvent("wiki:image-edit", {
+          detail: { src: node.attrs.src, alt: node.attrs.alt, getPos },
+          bubbles: true,
+        }))
+      })
+
+      removeBtn.addEventListener("click", (e) => {
+        e.preventDefault()
+        const pos = getPos()
+        editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run()
+      })
+
+      return {
+        dom,
+        ignoreMutation: () => true,
+        stopEvent: (event) => !!(event.target.closest && event.target.closest("button")),
+        selectNode: () => dom.classList.add("ProseMirror-selectednode"),
+        deselectNode: () => dom.classList.remove("ProseMirror-selectednode"),
+        destroy: () => {
+          editBtn.removeEventListener("mousedown", preventFocus)
+          removeBtn.removeEventListener("mousedown", preventFocus)
+        },
+      }
+    }
+  },
+})
+
 // --- Main Controller ---
 
 export default class extends Controller {
@@ -400,6 +498,9 @@ export default class extends Controller {
     "embedModal", "embedCode",
     "mathModal", "mathLatex", "mathPreview",
     "mermaidModal", "mermaidCode", "mermaidPreview",
+    "imageModal", "imageFile", "imageUrl", "imageCaption",
+    "imageUploadTab", "imageUrlTab",
+    "imageUploadPreview", "imageUploadPreviewImg", "removeImageBtn",
     "tableBubble",
     "draftLinkWrap", "draftLink",
   ]
@@ -434,6 +535,7 @@ export default class extends Controller {
         MathInline,
         MathBlock,
         MermaidBlock,
+        WikiFigure,
         Extension.create({
           name: "wikiShortcuts",
           addKeyboardShortcuts() {
@@ -477,6 +579,17 @@ export default class extends Controller {
           return true
         },
         handlePaste: (view, event) => {
+          const items = event.clipboardData?.items
+          if (items) {
+            for (const item of items) {
+              if (item.type.startsWith("image/")) {
+                event.preventDefault()
+                const file = item.getAsFile()
+                if (file) this.uploadAndInsertImage(file)
+                return true
+              }
+            }
+          }
           const text = event.clipboardData?.getData("text/plain")
           const html = event.clipboardData?.getData("text/html")
           if (!html && text && /^https?:\/\/\S+$/i.test(text.trim())) {
@@ -541,6 +654,14 @@ export default class extends Controller {
     this.boundMermaidEdit = this.handleMermaidEdit.bind(this)
     this.editorTarget.addEventListener("wiki:mermaid-edit", this.boundMermaidEdit)
 
+    this.boundImageEdit = this.handleImageEdit.bind(this)
+    this.editorTarget.addEventListener("wiki:image-edit", this.boundImageEdit)
+
+    if (this.hasImageModalTarget) {
+      this.boundImageModalKeydown = this.handleImageModalKeydown.bind(this)
+      this.imageModalTarget.addEventListener("keydown", this.boundImageModalKeydown)
+    }
+
     if (this.hasTableBubbleTarget) {
       this.tableBubbleTarget.addEventListener("mousedown", (e) => e.preventDefault())
     }
@@ -571,6 +692,10 @@ export default class extends Controller {
     }
     this.editorTarget?.removeEventListener("wiki:embed-edit", this.boundEmbedEdit)
     this.editorTarget?.removeEventListener("wiki:mermaid-edit", this.boundMermaidEdit)
+    this.editorTarget?.removeEventListener("wiki:image-edit", this.boundImageEdit)
+    if (this.hasImageModalTarget) {
+      this.imageModalTarget?.removeEventListener("keydown", this.boundImageModalKeydown)
+    }
     if (this.boundFormDraft) this.form?.removeEventListener("input", this.boundFormDraft)
     if (this.draftSaveTimeout) clearTimeout(this.draftSaveTimeout)
   }
@@ -972,6 +1097,146 @@ export default class extends Controller {
     if (e.key === "Escape") { e.preventDefault(); this.closeMermaidModal() }
   }
 
+  // --- Image ---
+
+  openImageModal(e) {
+    e?.preventDefault()
+    this.editingImageGetPos = null
+    if (this.hasImageFileTarget) this.imageFileTarget.value = ""
+    if (this.hasImageUrlTarget) this.imageUrlTarget.value = ""
+    if (this.hasImageCaptionTarget) this.imageCaptionTarget.value = ""
+    if (this.hasImageUploadPreviewTarget) this.imageUploadPreviewTarget.hidden = true
+    if (this.hasRemoveImageBtnTarget) this.removeImageBtnTarget.hidden = true
+    this.switchImageTabTo("upload")
+    if (this.hasImageModalTarget) this.imageModalTarget.hidden = false
+    if (this.hasImageFileTarget) this.imageFileTarget.focus()
+  }
+
+  closeImageModal(e) {
+    e?.preventDefault()
+    if (this.hasImageModalTarget) this.imageModalTarget.hidden = true
+    this.editingImageGetPos = null
+    this.editor.chain().focus().run()
+  }
+
+  switchImageTab(e) {
+    e?.preventDefault()
+    const tab = e.currentTarget.dataset.tab
+    this.switchImageTabTo(tab)
+  }
+
+  switchImageTabTo(tab) {
+    if (this.hasImageUploadTabTarget) this.imageUploadTabTarget.hidden = (tab !== "upload")
+    if (this.hasImageUrlTabTarget) this.imageUrlTabTarget.hidden = (tab !== "url")
+    this.element.querySelectorAll(".wiki-image-tab").forEach((btn) => {
+      btn.classList.toggle("wiki-image-tab--active", btn.dataset.tab === tab)
+    })
+  }
+
+  previewImageFile() {
+    if (!this.hasImageFileTarget || !this.imageFileTarget.files[0]) return
+    const file = this.imageFileTarget.files[0]
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      if (this.hasImageUploadPreviewImgTarget) this.imageUploadPreviewImgTarget.src = e.target.result
+      if (this.hasImageUploadPreviewTarget) this.imageUploadPreviewTarget.hidden = false
+    }
+    reader.readAsDataURL(file)
+  }
+
+  handleImageEdit(e) {
+    const { src, alt, getPos } = e.detail
+    this.editingImageGetPos = getPos
+    this.switchImageTabTo("url")
+    if (this.hasImageUrlTarget) this.imageUrlTarget.value = src || ""
+    if (this.hasImageCaptionTarget) this.imageCaptionTarget.value = alt || ""
+    if (this.hasRemoveImageBtnTarget) this.removeImageBtnTarget.hidden = false
+    if (this.hasImageModalTarget) this.imageModalTarget.hidden = false
+    if (this.hasImageUrlTarget) this.imageUrlTarget.focus()
+  }
+
+  async applyImage(e) {
+    e?.preventDefault()
+    let src = ""
+
+    const uploadTabVisible = this.hasImageUploadTabTarget && !this.imageUploadTabTarget.hidden
+    if (uploadTabVisible && this.hasImageFileTarget && this.imageFileTarget.files[0]) {
+      const btn = e?.target
+      if (btn) { btn.disabled = true; btn.textContent = "Uploading..." }
+      try {
+        src = await this.uploadImageFile(this.imageFileTarget.files[0])
+      } catch (err) {
+        if (btn) { btn.disabled = false; btn.textContent = "Insert image" }
+        alert(err.message || "Upload failed")
+        return
+      }
+      if (btn) { btn.disabled = false; btn.textContent = "Insert image" }
+    } else if (this.hasImageUrlTarget) {
+      src = this.imageUrlTarget.value.trim()
+    }
+
+    if (!src) { this.closeImageModal(); return }
+
+    const alt = this.hasImageCaptionTarget ? this.imageCaptionTarget.value.trim() : ""
+
+    if (this.editingImageGetPos) {
+      const pos = this.editingImageGetPos()
+      const currentNode = this.editor.state.doc.nodeAt(pos)
+      if (currentNode) {
+        this.editor.chain().focus()
+          .deleteRange({ from: pos, to: pos + currentNode.nodeSize })
+          .insertContentAt(pos, { type: "wikiFigure", attrs: { src, alt } })
+          .run()
+      }
+    } else {
+      this.editor.chain().focus()
+        .insertContent({ type: "wikiFigure", attrs: { src, alt } })
+        .run()
+    }
+
+    this.closeImageModal()
+  }
+
+  removeImage(e) {
+    e?.preventDefault()
+    if (this.editingImageGetPos) {
+      const pos = this.editingImageGetPos()
+      const currentNode = this.editor.state.doc.nodeAt(pos)
+      if (currentNode) {
+        this.editor.chain().focus().deleteRange({ from: pos, to: pos + currentNode.nodeSize }).run()
+      }
+    }
+    this.closeImageModal()
+  }
+
+  async uploadImageFile(file) {
+    const formData = new FormData()
+    formData.append("file", file)
+    const response = await fetch("/images", {
+      method: "POST",
+      headers: { "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content },
+      body: formData,
+    })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error || "Upload failed")
+    return data.url
+  }
+
+  async uploadAndInsertImage(file) {
+    try {
+      const src = await this.uploadImageFile(file)
+      this.editor.chain().focus()
+        .insertContent({ type: "wikiFigure", attrs: { src, alt: "" } })
+        .run()
+    } catch {
+      // silently ignore paste upload failures
+    }
+  }
+
+  handleImageModalKeydown(e) {
+    if (e.key === "Escape") { e.preventDefault(); this.closeImageModal() }
+  }
+
   // --- Keyboard ---
 
   handleFormKeydown(e) {
@@ -979,6 +1244,7 @@ export default class extends Controller {
     if (!this.linkModalTarget.hidden) return
     if (this.hasMathModalTarget && !this.mathModalTarget.hidden) return
     if (this.hasMermaidModalTarget && !this.mermaidModalTarget.hidden) return
+    if (this.hasImageModalTarget && !this.imageModalTarget.hidden) return
     if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) e.preventDefault()
   }
 
@@ -1049,6 +1315,16 @@ export default class extends Controller {
       replacement: (_content, node) => {
         const code = node.getAttribute("data-code") || node.textContent
         return `\n\n\`\`\`mermaid\n${code}\n\`\`\`\n\n`
+      },
+    })
+
+    service.addRule("wikiFigure", {
+      filter: (node) => node.nodeName === "FIGURE" && node.classList && node.classList.contains("wiki-figure"),
+      replacement: (_content, node) => {
+        const img = node.querySelector("img")
+        const src = img?.getAttribute("src") || ""
+        const alt = node.querySelector("figcaption")?.textContent || img?.getAttribute("alt") || ""
+        return `\n\n![${alt}](${src})\n\n`
       },
     })
 

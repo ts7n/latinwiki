@@ -1,6 +1,6 @@
 # LatinWiki
 
-A simple wiki platform with hierarchical pages, Google OAuth sign-in, page versioning with diffs, editable user profiles, and a TipTap rich-text editor. Designed for school communities, but highly versatile.
+A simple wiki platform with hierarchical pages, Google OAuth sign-in, page versioning with diffs, editable user profiles, image uploads, and a TipTap rich-text editor. Designed for school communities, but highly versatile.
 
 ## Configuration
 
@@ -28,7 +28,7 @@ Create a Google OAuth **Web** client in [Google Cloud Console](https://console.c
 git clone https://github.com/ts7n/latinwiki.git
 cd latinwiki
 bundle install
-bin/rails credentials:edit      # add google.client_id and google.client_secret
+bin/rails credentials:edit      # add google.client_id, google.client_secret, and optionally aws.*
 cp .env.example .env            # paste the contents of config/master.key as RAILS_MASTER_KEY
 docker compose up --build
 docker compose exec web bin/rails db:migrate
@@ -36,3 +36,5 @@ docker compose exec web bin/rails db:seed
 ```
 
 By default, the website runs on port `3000`.
+
+Uploaded images are stored on local disk in development. For production on Heroku (or any ephemeral filesystem), create a private S3 bucket with Block Public Access enabled, an IAM user with `s3:PutObject`/`GetObject`/`DeleteObject`/`ListBucket` permissions, and a CORS rule allowing `GET` from your domain. Then set `ACTIVE_STORAGE_SERVICE=amazon` along with `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, and `AWS_BUCKET` in your environment (see `.env.example`). Images are served via signed, expiring URLs — the bucket does not need to be public.

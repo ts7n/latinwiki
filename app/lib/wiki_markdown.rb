@@ -27,6 +27,20 @@ module WikiMarkdown
       "<table class=\"wiki-table\">#{content}</table>"
     end
 
+    def image(link, title, alt_text)
+      caption = alt_text.presence || title.to_s
+      img_attrs = " src=\"#{ERB::Util.html_escape(link)}\" alt=\"#{ERB::Util.html_escape(caption)}\""
+      img_attrs += " title=\"#{ERB::Util.html_escape(title)}\"" if title.present?
+
+      figcaption = if caption.present?
+        "<figcaption>#{ERB::Util.html_escape(caption)}</figcaption>"
+      else
+        ""
+      end
+
+      "<figure class=\"wiki-figure\" data-lightbox><img#{img_attrs} loading=\"lazy\">#{figcaption}</figure>"
+    end
+
     def header(text, level)
       base_id = slugify(text)
       @seen_ids ||= {}

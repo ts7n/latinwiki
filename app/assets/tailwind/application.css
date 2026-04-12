@@ -1474,6 +1474,107 @@ body::before {
     border-color: #c99;
   }
 
+  /* --- Image figure in editor --- */
+
+  .wiki-editor-canvas figure.wiki-figure {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 1em 0;
+    padding: 0.75em;
+    border: 1px dashed #bbb;
+    border-radius: 6px;
+    background: #fafafa;
+  }
+
+  .wiki-editor-canvas figure.wiki-figure img {
+    max-width: 100%;
+    max-height: 300px;
+    object-fit: contain;
+    border-radius: 4px;
+  }
+
+  .wiki-editor-canvas figure.wiki-figure figcaption {
+    margin-top: 0.5em;
+    font-size: 0.85em;
+    color: #666;
+    font-style: italic;
+    text-align: center;
+  }
+
+  .wiki-figure-controls {
+    display: flex;
+    gap: 0.35em;
+    margin-top: 0.5em;
+  }
+
+  .wiki-figure-edit-btn,
+  .wiki-figure-remove-btn {
+    padding: 0.15em 0.5em;
+    font-size: 0.8em;
+    border: 1px solid #999;
+    background: #fff;
+    cursor: pointer;
+    border-radius: 3px;
+  }
+
+  .wiki-figure-edit-btn:hover,
+  .wiki-figure-remove-btn:hover {
+    background: #eaeaea;
+  }
+
+  .wiki-figure-remove-btn {
+    color: #b00;
+    border-color: #c99;
+  }
+
+  /* --- Image modal tabs --- */
+
+  .wiki-image-modal-tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 0.75em;
+    border-bottom: 1px solid #ddd;
+  }
+
+  .wiki-image-tab {
+    padding: 0.5em 1em;
+    font-size: 0.9em;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: #666;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+
+  .wiki-image-tab:hover {
+    color: #333;
+  }
+
+  .wiki-image-tab--active {
+    color: #135e96;
+    border-bottom-color: #135e96;
+    font-weight: 600;
+  }
+
+  .wiki-image-tab-content[hidden] {
+    display: none !important;
+  }
+
+  .wiki-image-preview {
+    margin-top: 0.5em;
+    text-align: center;
+  }
+
+  .wiki-image-preview img {
+    max-width: 100%;
+    max-height: 200px;
+    object-fit: contain;
+    border-radius: 4px;
+    border: 1px solid #ddd;
+  }
+
   .wiki-editor-canvas .ProseMirror-selectednode {
     outline: 2px solid #68ade8;
     outline-offset: 1px;
@@ -1884,6 +1985,77 @@ body::before {
     padding: 1.25em;
     margin: 0.75em 0;
     overflow-x: auto;
+  }
+
+  /* --- Figures / images in articles --- */
+
+  .wiki-article figure.wiki-figure {
+    margin: 1.25em 0;
+    text-align: center;
+  }
+
+  .wiki-article figure.wiki-figure img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .wiki-article figure.wiki-figure figcaption {
+    margin-top: 0.4em;
+    font-size: 0.85em;
+    color: #666;
+    font-style: italic;
+    font-family: var(--font-sans);
+  }
+
+  /* --- Lightbox overlay --- */
+
+  .wiki-lightbox-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.85);
+    padding: 2em;
+    cursor: pointer;
+  }
+
+  .wiki-lightbox-close {
+    position: absolute;
+    top: 0.75em;
+    right: 1em;
+    font-size: 2em;
+    color: #fff;
+    background: none;
+    border: none;
+    cursor: pointer;
+    line-height: 1;
+    opacity: 0.8;
+  }
+
+  .wiki-lightbox-close:hover {
+    opacity: 1;
+  }
+
+  .wiki-lightbox-img {
+    max-width: 90vw;
+    max-height: 80vh;
+    object-fit: contain;
+    border-radius: 4px;
+    cursor: default;
+  }
+
+  .wiki-lightbox-caption {
+    margin-top: 0.75em;
+    color: #ccc;
+    font-size: 0.95em;
+    font-style: italic;
+    text-align: center;
+    cursor: default;
   }
 
   .wiki-article .wiki-embed-wrapper {

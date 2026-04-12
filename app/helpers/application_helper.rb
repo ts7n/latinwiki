@@ -26,6 +26,18 @@ module ApplicationHelper
     doc.to_html
   end
 
+  def transform_images_for_editor(html)
+    return html if html.blank?
+
+    doc = Nokogiri::HTML5.fragment(html)
+    doc.css("figure.wiki-figure").each do |figure|
+      figure.remove_attribute("data-lightbox")
+      img = figure.at_css("img")
+      img&.remove_attribute("loading")
+    end
+    doc.to_html
+  end
+
   def transform_embeds_for_editor(html)
     return html if html.blank?
 

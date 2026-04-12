@@ -2,6 +2,7 @@
   content_html = local_assigns[:content_html].to_s
   input_name = local_assigns[:input_name]
   draft_key = local_assigns[:draft_key]
+  content_html = transform_images_for_editor(content_html)
   content_html = transform_embeds_for_editor(content_html)
   content_html = transform_math_for_editor(content_html)
   content_html = transform_mermaid_for_editor(content_html)
@@ -28,6 +29,7 @@
       <button type="button" data-action="click->wiki-editor#insertCollapsible" class="wiki-editor-btn" title="Collapsible section"><svg class="wiki-editor-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M7 14l5-5 5 5z"/></svg></button>
       <button type="button" data-action="click->wiki-editor#insertMathInline" class="wiki-editor-btn" title="Math (LaTeX)">$</button>
       <button type="button" data-action="click->wiki-editor#openMermaidModal" class="wiki-editor-btn" title="Mermaid diagram"><svg class="wiki-editor-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="15" y="3" width="6" height="5" rx="1"/><rect x="9" y="16" width="6" height="5" rx="1"/><path d="M6 8v2a2 2 0 002 2h8a2 2 0 002-2V8"/><path d="M12 12v4"/></svg></button>
+      <button type="button" data-action="click->wiki-editor#openImageModal" class="wiki-editor-btn" title="Image"><svg class="wiki-editor-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg></button>
       <button type="button" data-action="click->wiki-editor#openEmbedModal" class="wiki-editor-btn" title="Embed"><svg class="wiki-editor-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg></button>
     </div>
     <% if draft_key.present? %>
@@ -119,6 +121,39 @@
         <button type="button" data-action="click->wiki-editor#applyMath" class="wiki-link-modal-btn wiki-link-modal-btn--primary">Insert math</button>
         <button type="button" data-action="click->wiki-editor#removeMath" class="wiki-link-modal-btn wiki-link-modal-btn--danger">Remove</button>
         <button type="button" data-action="click->wiki-editor#closeMathModal" class="wiki-link-modal-btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+  <div data-wiki-editor-target="imageModal" class="wiki-link-modal wiki-image-modal" hidden>
+    <div class="wiki-link-modal-backdrop" data-action="click->wiki-editor#closeImageModal"></div>
+    <div class="wiki-link-modal-box">
+      <div class="wiki-image-modal-tabs">
+        <button type="button" data-action="click->wiki-editor#switchImageTab" data-tab="upload" class="wiki-image-tab wiki-image-tab--active">Upload</button>
+        <button type="button" data-action="click->wiki-editor#switchImageTab" data-tab="url" class="wiki-image-tab">URL</button>
+      </div>
+      <div data-wiki-editor-target="imageUploadTab" class="wiki-image-tab-content">
+        <div class="wiki-link-modal-row">
+          <label for="wiki-image-file">Choose image</label>
+          <input type="file" data-wiki-editor-target="imageFile" id="wiki-image-file" accept="image/*" data-action="change->wiki-editor#previewImageFile">
+        </div>
+        <div data-wiki-editor-target="imageUploadPreview" class="wiki-image-preview" hidden>
+          <img data-wiki-editor-target="imageUploadPreviewImg">
+        </div>
+      </div>
+      <div data-wiki-editor-target="imageUrlTab" class="wiki-image-tab-content" hidden>
+        <div class="wiki-link-modal-row">
+          <label for="wiki-image-url">Image URL</label>
+          <input type="url" data-wiki-editor-target="imageUrl" id="wiki-image-url" placeholder="https://...">
+        </div>
+      </div>
+      <div class="wiki-link-modal-row">
+        <label for="wiki-image-caption">Caption</label>
+        <input type="text" data-wiki-editor-target="imageCaption" id="wiki-image-caption" placeholder="Image description">
+      </div>
+      <div class="wiki-link-modal-actions">
+        <button type="button" data-action="click->wiki-editor#applyImage" class="wiki-link-modal-btn wiki-link-modal-btn--primary">Insert image</button>
+        <button type="button" data-action="click->wiki-editor#removeImage" class="wiki-link-modal-btn wiki-link-modal-btn--danger" data-wiki-editor-target="removeImageBtn" hidden>Remove</button>
+        <button type="button" data-action="click->wiki-editor#closeImageModal" class="wiki-link-modal-btn">Cancel</button>
       </div>
     </div>
   </div>
