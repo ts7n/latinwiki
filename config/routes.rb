@@ -14,7 +14,7 @@ Rails.application.routes.draw do
   get "search", to: "search#index", as: :search
   get "api/link_preview", to: "link_previews#show"
   post "images", to: "images#create", as: :images
-  delete "*path", to: "pages#destroy"
-  patch "*path", to: "pages#update"
-  get "*path", to: "pages#show", as: :doc
+  delete "*path", to: "pages#destroy", constraints: ->(req) { !req.path.start_with?("/rails/") }
+  patch "*path", to: "pages#update", constraints: ->(req) { !req.path.start_with?("/rails/") }
+  get "*path", to: "pages#show", as: :doc, constraints: ->(req) { !req.path.start_with?("/rails/") }
 end

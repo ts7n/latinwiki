@@ -2021,7 +2021,7 @@ body::before {
     justify-content: center;
     background: rgba(0, 0, 0, 0.85);
     padding: 2em;
-    cursor: pointer;
+    cursor: zoom-out;
   }
 
   .wiki-lightbox-close {
@@ -2046,7 +2046,7 @@ body::before {
     max-height: 80vh;
     object-fit: contain;
     border-radius: 4px;
-    cursor: default;
+    cursor: auto;
   }
 
   .wiki-lightbox-caption {
